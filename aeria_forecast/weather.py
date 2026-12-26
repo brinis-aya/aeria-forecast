@@ -51,7 +51,8 @@ def _get(url: str, params: dict, retries: int = 4) -> list[dict]:
             return j if isinstance(j, list) else [j]
         except requests.RequestException as exc:
             log.warning("Open-Meteo request failed (%d/%d): %s", attempt, retries, exc)
-            time.sleep(3 * attempt)
+            if attempt < retries:
+                time.sleep(3 * attempt)
     raise RuntimeError("Open-Meteo unreachable")
 
 
