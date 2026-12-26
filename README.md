@@ -82,7 +82,7 @@ Without Docker:
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-pytest                                              # 26 tests, ~1 min
+pytest                                              # 53 tests, ~1 min
 uvicorn aeria_forecast.api:app --port 8083          # docs: http://127.0.0.1:8083/docs
 ```
 
@@ -126,7 +126,7 @@ pip install -r requirements-dev.txt
 python scripts/build_dataset.py --dw postgresql://aeria:aeria@127.0.0.1:5440/aeria   # refresh data/
 python -m aeria_forecast.train         # backtest (≈ 2 min) + final model -> models/, docs/metrics.json
 python scripts/make_figures.py         # docs/figures/
-pytest                                 # 26 tests
+pytest                                 # 53 tests
 ```
 
 ## Layout
