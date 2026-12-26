@@ -65,6 +65,21 @@ def test_errors(client):
     assert client.get("/forecast", params={"issue_date": ISSUE, "alert_margin": 2}).status_code == 422
 
 
+@pytest.mark.parametrize("day", ["0001-01-01", "9999-12-31"])
+def test_dates_at_the_calendar_limits_are_not_found(client, day):
+    assert client.get("/forecast", params={"issue_date": day}).status_code == 404
+
+
+def test_weather_outage_is_a_503(client, monkeypatch):
+    def outage(issue):
+        raise RuntimeError("Open-Meteo unreachable")
+
+    monkeypatch.setattr(api.state["forecaster"].source, "weather_daily", outage)
+    r = client.get("/forecast", params={"issue_date": "2026-08-20"})  # not cached by another test
+    assert r.status_code == 503
+    assert r.json()["detail"] == "Open-Meteo unreachable"
+
+
 def test_replayed_forecast_matches_offline_prediction():
     """The service and the training code build exactly the same features."""
     bundle = joblib.load(ROOT / "models" / "aeria-forecast.joblib")

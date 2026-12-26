@@ -101,6 +101,8 @@ def _run(issue: date | None, station: str | None, margin: float) -> list[Forecas
         raise HTTPException(404, f"unknown station or no index for station {station}")
     except LookupError as exc:
         raise HTTPException(404, str(exc))
+    except OverflowError:  # history or target day outside the calendar (year 1 or 9999)
+        raise HTTPException(404, f"no measurements for {issue}")
     except RuntimeError as exc:  # weather provider unreachable
         raise HTTPException(503, str(exc))
 
