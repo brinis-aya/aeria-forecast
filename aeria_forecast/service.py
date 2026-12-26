@@ -41,6 +41,8 @@ class CsvSource:
 
     def latest_complete_day(self) -> date:
         counts = self.daily.dropna(subset=["agg"]).groupby("date")["station_code"].nunique()
+        # the weather of D+1 must be in the dataset too, or the offline demo would need the network
+        counts = counts[(counts.index + pd.Timedelta(days=1)).isin(self.weather["date"])]
         return counts[counts >= 0.5 * counts.max()].index.max().date()
 
     def weather_daily(self, issue: date) -> pd.DataFrame:
@@ -81,7 +83,9 @@ def live_weather(issue: date) -> pd.DataFrame:
         past = weather._get(weather.FORECAST_URL, weather._params(list(weather.VARS), past_days=2, forecast_days=1))
         hourly = pd.concat([weather._frame(past, list(weather.POINTS), ""), hourly]).drop_duplicates(["point", "time"])
     else:
-        hourly = weather.fetch_previous_day1(issue.isoformat(), (issue + timedelta(days=1)).isoformat())
+        # one day earlier: the local day of issue starts on the previous UTC date
+        hourly = weather.fetch_previous_day1((issue - timedelta(days=1)).isoformat(),
+                                             (issue + timedelta(days=1)).isoformat())
     return weather.daily(hourly)
 
 
