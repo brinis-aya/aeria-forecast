@@ -6,13 +6,15 @@
 from __future__ import annotations
 
 import os
+import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from aeria_forecast import __version__
 from aeria_forecast.service import Forecaster, default_source
@@ -107,13 +109,24 @@ def _run(issue: date | None, station: str | None, margin: float) -> list[Forecas
         raise HTTPException(503, str(exc))
 
 
+def _iso_day(value):
+    # pydantic alone reads "20260812" as a Unix timestamp, i.e. a day of 1970
+    if isinstance(value, str) and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("expected a date as YYYY-MM-DD")
+    return value
+
+
+IssueDate = Annotated[date | None, BeforeValidator(_iso_day),
+                      Query(description="last day of measurements, YYYY-MM-DD; default: latest complete day")]
+
+
 @app.get("/forecast", response_model=list[ForecastOut])
-def forecast_all(issue_date: date | None = Query(None, description="default: latest complete day"),
+def forecast_all(issue_date: IssueDate = None,
                  alert_margin: float = Query(DEFAULT_MARGIN, gt=0.5, le=1.0)):
     return _run(issue_date, None, alert_margin)
 
 
 @app.get("/forecast/{station_code}", response_model=ForecastOut)
-def forecast_station(station_code: str, issue_date: date | None = None,
+def forecast_station(station_code: str, issue_date: IssueDate = None,
                      alert_margin: float = Query(DEFAULT_MARGIN, gt=0.5, le=1.0)):
     return _run(issue_date, station_code, alert_margin)[0]

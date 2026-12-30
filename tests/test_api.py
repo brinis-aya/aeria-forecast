@@ -70,6 +70,21 @@ def test_dates_at_the_calendar_limits_are_not_found(client, day):
     assert client.get("/forecast", params={"issue_date": day}).status_code == 404
 
 
+@pytest.mark.parametrize("path", ["/forecast", "/forecast/FR05090"])
+@pytest.mark.parametrize("day", ["12/08/2026", "2026-02-30", "2026-8-12", "2026-08-12T00:00", "20260812", "1786492800", "0", ""])
+def test_issue_date_must_be_an_iso_day(client, path, day):
+    r = client.get(path, params={"issue_date": day})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["query", "issue_date"]
+
+
+def test_issue_date_is_documented_as_a_date(client):
+    for path in ("/forecast", "/forecast/{station_code}"):
+        params = {p["name"]: p for p in client.get("/openapi.json").json()["paths"][path]["get"]["parameters"]}
+        assert {"type": "string", "format": "date"} in params["issue_date"]["schema"]["anyOf"]
+        assert not params["issue_date"]["required"]
+
+
 def test_weather_outage_is_a_503(client, monkeypatch):
     def outage(issue):
         raise RuntimeError("Open-Meteo unreachable")
