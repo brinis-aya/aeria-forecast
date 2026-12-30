@@ -82,7 +82,7 @@ Without Docker:
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-pytest                                              # 53 tests, ~1 min
+pytest                                              # 87 tests, ~1 min
 uvicorn aeria_forecast.api:app --port 8083          # docs: http://127.0.0.1:8083/docs
 ```
 
@@ -108,6 +108,45 @@ GET /forecast/FR05090?issue_date=2026-08-12
  "sub_indices": {"pm25": 1, "pm10": 2, "no2": 2, "o3": 4, "so2": 1}}
 ```
 
+### Examples
+
+These run offline on the committed dataset, with the service started as above. Keep the quotes: `&` means
+something else to the shell. In Windows PowerShell 5.1, type `curl.exe` instead of `curl`.
+
+```bash
+# every station, default date (the latest complete day)
+curl "http://127.0.0.1:8083/forecast"
+
+# replay a past day, for every station or for one
+curl "http://127.0.0.1:8083/forecast?issue_date=2026-08-12"
+curl "http://127.0.0.1:8083/forecast/FR05090?issue_date=2026-08-12"
+
+# a lower alert margin gives more alerts: 21 stations at 0.7 instead of 18 at 0.95 on that day
+curl "http://127.0.0.1:8083/forecast?issue_date=2026-08-12&alert_margin=0.7"
+
+# station codes, model card
+curl "http://127.0.0.1:8083/stations"
+curl "http://127.0.0.1:8083/model"
+```
+
+| Parameter | Accepted | Otherwise |
+|---|---|---|
+| `issue_date` | a day written `YYYY-MM-DD`; default: latest complete day | `422` |
+| `alert_margin` | above 0.5, up to 1.0; default 0.95 | `422` |
+| `station_code` | a code from `/stations`, in capitals | `404` |
+
+A day without measurements is a `404`. A station without measurements that day is left out of `/forecast`
+and is a `404` on its own. If the weather provider cannot be reached, the answer is a `503`.
+
+```bash
+curl "http://127.0.0.1:8083/forecast/NOPE?issue_date=2026-08-12"
+# 404 {"detail":"unknown station or no index for station NOPE"}
+
+curl "http://127.0.0.1:8083/forecast?issue_date=12/08/2026"
+# 422 {"detail":[{"type":"value_error","loc":["query","issue_date"],
+#      "msg":"Value error, expected a date as YYYY-MM-DD","input":"12/08/2026","ctx":{"error":{}}}]}
+```
+
 Without `DW_URL` the service uses the dataset committed in `data/` (offline demo); with
 `DW_URL=postgresql://…` it reads the latest measurements from the module 2 warehouse and fetches the
 current weather forecast. Replaying a past date uses the final model, which has seen that date in
@@ -126,7 +165,7 @@ pip install -r requirements-dev.txt
 python scripts/build_dataset.py --dw postgresql://aeria:aeria@127.0.0.1:5440/aeria   # refresh data/
 python -m aeria_forecast.train         # backtest (≈ 2 min) + final model -> models/, docs/metrics.json
 python scripts/make_figures.py         # docs/figures/
-pytest                                 # 53 tests
+pytest                                 # 87 tests
 ```
 
 ## Layout
