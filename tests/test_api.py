@@ -85,6 +85,28 @@ def test_issue_date_is_documented_as_a_date(client):
         assert not params["issue_date"]["required"]
 
 
+@pytest.mark.parametrize("path", ["/forecast", "/forecast/FR05090"])
+@pytest.mark.parametrize("margin", ["0.5", "1.01", "-1", "nan", "inf", "", "high"])
+def test_alert_margin_out_of_range_is_rejected(client, path, margin):
+    r = client.get(path, params={"issue_date": ISSUE, "alert_margin": margin})
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["query", "alert_margin"]
+
+
+@pytest.mark.parametrize("margin", ["0.51", "1"])
+def test_alert_margin_bounds_are_accepted(client, margin):
+    assert client.get("/forecast/FR05090", params={"issue_date": ISSUE, "alert_margin": margin}).status_code == 200
+
+
+def test_known_station_without_measurements_that_day_is_a_404(client):
+    listed = {s["station_code"] for s in client.get("/stations").json()}
+    forecast = {f["station_code"] for f in client.get("/forecast", params={"issue_date": ISSUE}).json()}
+    assert "FR25036" in listed - forecast
+    r = client.get("/forecast/FR25036", params={"issue_date": ISSUE})
+    assert r.status_code == 404
+    assert "FR25036" in r.json()["detail"]
+
+
 def test_weather_outage_is_a_503(client, monkeypatch):
     def outage(issue):
         raise RuntimeError("Open-Meteo unreachable")
